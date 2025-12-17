@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv
+
+# Virtual environments
+pip-log.txt
+pip-delete-this-directory.txt
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Project specific
+outputs/
+reports/
+*.csv
+*.xlsx
+*.md
+!README.md
+!*.example.md
+!QUICKSTART.md
+!INDEX.md
+!START_HERE.md
+!EXAMPLE_USAGE.md
+!API_DOCS.md
+!PROJECT_SUMMARY.md
+!TROUBLESHOOTING.md
+!HOW_IT_WORKS.md
+!SEARCH_FIX.md
+
+# Git
+.git/
+.gitignore
+
+# Environment
+.env
+.env.local
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose.yml

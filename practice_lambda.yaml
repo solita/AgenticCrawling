@@ -1,0 +1,16 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Simple Hello World Lambda created with CloudFormation"
+
+Resources:
+  HelloWorldLambda:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: hello-world-from-cfn
+      Handler: index.handler
+      Runtime: python3.12
+      Role: arn:aws:iam::045486074446:role/lambda-basic-execution-role
+      Code:
+        ZipFile: |
+          def handler(event, context):
+              return "Hello from CloudFormation Lambda!"
+      Timeout: 5
