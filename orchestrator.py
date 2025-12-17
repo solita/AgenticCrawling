@@ -99,7 +99,7 @@ class CrawlOrchestrator:
     
     async def _crawl_and_analyze_sites(self, url_data: List[Dict[str, str]]) -> List[CompanyAnalysis]:
         """
-        Crawl and analyze multiple sites
+        Crawl and analyze multiple sites (PARALLEL PROCESSING for speed)
         
         Args:
             url_data: List of dicts with 'url' and optional 'company' keys
@@ -109,24 +109,36 @@ class CrawlOrchestrator:
         """
         analyses = []
         
-        for idx, item in enumerate(url_data, 1):
-            url = item['url']
-            logger.info(f"Processing {idx}/{len(url_data)}: {url}")
+        # Process sites in parallel batches of 3 for faster crawling
+        batch_size = 3
+        for batch_start in range(0, len(url_data), batch_size):
+            batch = url_data[batch_start:batch_start + batch_size]
+            logger.info(f"Processing batch {batch_start//batch_size + 1}/{(len(url_data)-1)//batch_size + 1}")
             
-            try:
-                # Crawl the website
-                crawl_data = await crawl_single_site(url)
+            # Crawl all sites in batch simultaneously
+            crawl_tasks = [crawl_single_site(item['url']) for item in batch]
+            crawl_results = await asyncio.gather(*crawl_tasks, return_exceptions=True)
+            
+            # Analyze all crawled sites simultaneously
+            for idx, (item, crawl_data) in enumerate(zip(batch, crawl_results)):
+                url = item['url']
+                logger.info(f"Processing {batch_start + idx + 1}/{len(url_data)}: {url}")
                 
-                if "error" in crawl_data:
-                    logger.warning(f"Crawl error for {url}: {crawl_data['error']}")
-                    continue
-                
-                # Analyze with AI
-                analysis = await self.analyzer.analyze_company(crawl_data)
-                
-                # Override company name if provided in CSV
-                if 'company' in item and item['company']:
-                    analysis.company_name = item['company']
+                try:
+                    if isinstance(crawl_data, Exception):
+                        logger.warning(f"Crawl error for {url}: {crawl_data}")
+                        continue
+                    
+                    if "error" in crawl_data:
+                        logger.warning(f"Crawl error for {url}: {crawl_data['error']}")
+                        continue
+                    
+                    # Analyze with AI
+                    analysis = await self.analyzer.analyze_company(crawl_data)
+                    
+                    # Override company name if provided in CSV
+                    if 'company' in item and item['company']:
+                        analysis.company_name = item['company']
                 
                 analyses.append(analysis)
                 

@@ -30,11 +30,12 @@ class Settings(BaseSettings):
     # Model selection (LiteLLM format)
     llm_model: str = "gpt-4-turbo-preview"
     
-    # Crawler settings
-    max_crawl_depth: int = 3
+    # Crawler settings (OPTIMIZED for speed)
+    max_crawl_depth: int = 3  # Reduced pages per site
     default_search_results: int = 5
-    crawl_timeout: int = 30
+    crawl_timeout: int = 15  # Faster timeout (was 30s)
     user_agent: str = "Mozilla/5.0 (compatible; AI-Crawler-Bootcamp/1.0)"
+    parallel_crawl_batch: int = 3  # Crawl 3 sites simultaneously
     
     # Output settings
     output_dir: Path = Path("./outputs")

@@ -34,13 +34,13 @@ class AIWebCrawler:
         if self.browser:
             await self.browser.close()
     
-    async def crawl_website(self, url: str, max_pages: int = 10) -> Dict[str, Any]:
+    async def crawl_website(self, url: str, max_pages: int = 5) -> Dict[str, Any]:
         """
-        Intelligently crawl a website using AI to navigate
+        Intelligently crawl a website using AI to navigate (OPTIMIZED for speed)
         
         Args:
             url: Starting URL to crawl
-            max_pages: Maximum number of pages to visit
+            max_pages: Maximum number of pages to visit (reduced to 5 for speed)
             
         Returns:
             Dictionary containing extracted information
@@ -84,15 +84,15 @@ class AIWebCrawler:
         logger.info(f"Crawling page {len(self.visited_urls)}/{max_pages}: {url}")
         
         try:
-            # Navigate to the page
-            response = await page.goto(url, timeout=settings.crawl_timeout * 1000, wait_until="networkidle")
+            # Navigate to the page (FASTER: domcontentloaded instead of networkidle)
+            response = await page.goto(url, timeout=settings.crawl_timeout * 1000, wait_until="domcontentloaded")
             
             if not response or response.status != 200:
                 logger.warning(f"Failed to load {url}: Status {response.status if response else 'None'}")
                 return
             
-            # Wait for content to load
-            await page.wait_for_timeout(2000)
+            # Wait for content to load (REDUCED: 500ms instead of 2000ms)
+            await page.wait_for_timeout(500)
             
             # Extract page content
             content = await page.content()
@@ -157,32 +157,45 @@ class AIWebCrawler:
         if not links:
             return []
         
-        # Limit to most promising links
-        links = links[:20]
+        # FAST FILTER: Pre-filter with keywords before AI (saves API calls)
+        priority_keywords = ['about', 'values', 'mission', 'culture', 'team', 'company', 'who-we-are']
+        skip_keywords = ['privacy', 'terms', 'cookie', 'login', 'contact', 'blog', 'news', 'careers']
         
-        # Use AI to rank links by importance
+        priority_links = []
+        other_links = []
+        
+        for link in links:
+            link_lower = (link['url'] + link['text']).lower()
+            
+            # Skip obvious non-value pages
+            if any(skip in link_lower for skip in skip_keywords):
+                continue
+            
+            # Prioritize value-related pages
+            if any(kw in link_lower for kw in priority_keywords):
+                priority_links.append(link)
+            else:
+                other_links.append(link)
+        
+        # If we have clear priority links, use them directly (skip AI call)
+        if len(priority_links) >= 3:
+            return [link['url'] for link in priority_links[:3]]
+        
+        # Otherwise, use AI on remaining links
+        candidate_links = (priority_links + other_links)[:15]
+        
+        # Use AI to rank links by importance (FASTER: reduced prompt and tokens)
         try:
-            prompt = f"""You are helping to crawl a company website to understand their values and business.
-Current page: {current_url}
+            prompt = f"""Crawling {current_url} for company values.
+Available links: {json.dumps(links[:10], indent=1)}
 
-Available links to follow:
-{json.dumps(links[:15], indent=2)}
-
-Select the 3 MOST IMPORTANT links to follow to learn about:
-- Company values, mission, vision
-- About us / Company information
-- Services or products
-- Team or culture pages
-
-Return ONLY a JSON array of the 3 most important URLs, like:
-["url1", "url2", "url3"]
-"""
+Pick TOP 3 for values/mission/culture. Return JSON array: ["url1","url2","url3"]"""
             
             response = litellm.completion(
                 model=settings.llm_model,
                 messages=[{"role": "user", "content": prompt}],
-                temperature=0.3,
-                max_tokens=200
+                temperature=0.1,  # Lower for faster, more deterministic
+                max_tokens=100  # Reduced from 200
             )
             
             result = response.choices[0].message.content.strip()
