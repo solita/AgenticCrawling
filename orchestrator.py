@@ -141,15 +141,15 @@ class CrawlOrchestrator:
                     # Override company name if provided in CSV
                     if 'company' in item and item['company']:
                         analysis.company_name = item['company']
-                
-                analyses.append(analysis)
-                
-                # Generate individual site report
-                self.report_generator.generate_site_report(analysis, crawl_data)
-                
-            except Exception as e:
-                logger.error(f"Error processing {url}: {e}")
-                continue
+                    
+                    analyses.append(analysis)
+                    
+                    # Generate individual site report
+                    self.report_generator.generate_site_report(analysis, crawl_data)
+                    
+                except Exception as e:
+                    logger.error(f"Error processing {url}: {e}")
+                    continue
         
         return analyses
     
