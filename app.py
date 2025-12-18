@@ -117,6 +117,27 @@ def search_based_interface():
     4. Generate comprehensive reports
     """)
     
+    # Crawl Goal (NEW: Makes crawling faster and more focused)
+    goal = st.selectbox(
+        "🎯 What are you looking for?",
+        options=[
+            "Company values and culture",
+            "Pricing and plans",
+            "Products and services",
+            "Company information",
+            "Team and leadership",
+            "Custom goal"
+        ],
+        help="This helps AI focus on relevant pages and skip unnecessary content"
+    )
+    
+    custom_goal = None
+    if goal == "Custom goal":
+        custom_goal = st.text_input(
+            "Specify your goal",
+            placeholder="e.g., sustainability initiatives, technology stack, partnerships"
+        )
+    
     col1, col2 = st.columns([3, 1])
     
     with col1:
@@ -140,11 +161,16 @@ def search_based_interface():
             st.error("Please enter a search term")
             return
         
+        if goal == "Custom goal" and not custom_goal:
+            st.error("Please specify your custom goal")
+            return
+        
         if not settings.openai_api_key:
             st.error("❌ API key not configured. Please check the sidebar for setup instructions.")
             return
         
-        run_search_crawl(search_term, num_results)
+        final_goal = custom_goal if goal == "Custom goal" else goal
+        run_search_crawl(search_term, num_results, final_goal)
 
 def csv_based_interface():
     """Interface for CSV list-based crawling"""
@@ -199,11 +225,11 @@ def csv_based_interface():
         except Exception as e:
             st.error(f"Error reading CSV: {e}")
 
-def run_search_crawl(search_term: str, num_results: int):
-    """Execute search-based crawl"""
+def run_search_crawl(search_term: str, num_results: int, goal: str = "Company values and culture"):
+    """Execute search-based crawl with specified goal"""
     st.session_state.is_processing = True
     
-    with st.spinner("🤖 AI is crawling and analyzing websites..."):
+    with st.spinner(f"🤖 AI is crawling for: {goal}..."):
         progress_bar = st.progress(0)
         status_text = st.empty()
         
@@ -213,12 +239,12 @@ def run_search_crawl(search_term: str, num_results: int):
         try:
             orchestrator = CrawlOrchestrator()
             
-            status_text.text("Crawling websites with AI navigation...")
+            status_text.text(f"Crawling websites with AI (goal: {goal})...")
             progress_bar.progress(40)
             
-            # Run async function
+            # Run async function with goal
             results = asyncio.run(
-                orchestrator.run_search_based_crawl(search_term, num_results)
+                orchestrator.run_search_based_crawl(search_term, num_results, goal)
             )
             
             progress_bar.progress(80)

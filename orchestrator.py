@@ -22,18 +22,19 @@ class CrawlOrchestrator:
         self.analyzer = ValuesAnalyzer()
         self.report_generator = ReportGenerator()
     
-    async def run_search_based_crawl(self, search_term: str, num_results: int = 5) -> Dict[str, Any]:
+    async def run_search_based_crawl(self, search_term: str, num_results: int = 5, goal: str = "Company values and culture") -> Dict[str, Any]:
         """
         Run complete pipeline with search-term based input
         
         Args:
             search_term: Search query
             num_results: Number of top search results to crawl
+            goal: What to look for (makes crawling faster and more focused)
             
         Returns:
             Dictionary with results and report paths
         """
-        logger.info(f"Starting search-based crawl: '{search_term}' ({num_results} results)")
+        logger.info(f"Starting search-based crawl: '{search_term}' ({num_results} results) - Goal: {goal}")
         
         # Step 1: Get URLs from search
         url_data = await self.input_coordinator.get_urls_from_search(search_term, num_results)
@@ -46,8 +47,8 @@ class CrawlOrchestrator:
                 "reports": {}
             }
         
-        # Step 2: Crawl and analyze all sites
-        analyses = await self._crawl_and_analyze_sites(url_data)
+        # Step 2: Crawl and analyze all sites with goal
+        analyses = await self._crawl_and_analyze_sites(url_data, goal)
         
         # Step 3: Generate reports
         reports = self._generate_all_reports(analyses, search_term)
@@ -97,12 +98,13 @@ class CrawlOrchestrator:
             "reports": reports
         }
     
-    async def _crawl_and_analyze_sites(self, url_data: List[Dict[str, str]]) -> List[CompanyAnalysis]:
+    async def _crawl_and_analyze_sites(self, url_data: List[Dict[str, str]], goal: str = "Company values and culture") -> List[CompanyAnalysis]:
         """
         Crawl and analyze multiple sites (PARALLEL PROCESSING for speed)
         
         Args:
             url_data: List of dicts with 'url' and optional 'company' keys
+            goal: What to look for (passed to AI for focused crawling)
             
         Returns:
             List of CompanyAnalysis objects
@@ -115,8 +117,8 @@ class CrawlOrchestrator:
             batch = url_data[batch_start:batch_start + batch_size]
             logger.info(f"Processing batch {batch_start//batch_size + 1}/{(len(url_data)-1)//batch_size + 1}")
             
-            # Crawl all sites in batch simultaneously
-            crawl_tasks = [crawl_single_site(item['url']) for item in batch]
+            # Crawl all sites in batch simultaneously with goal
+            crawl_tasks = [crawl_single_site(item['url'], goal=goal) for item in batch]
             crawl_results = await asyncio.gather(*crawl_tasks, return_exceptions=True)
             
             # Analyze all crawled sites simultaneously
