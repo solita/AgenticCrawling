@@ -7,7 +7,7 @@ services:
       dockerfile: Dockerfile
     container_name: ai-web-crawler-bootcamp
     ports:
-      - "8501:8501"
+      - "8000:8000"
     env_file:
       - .env
     environment:
@@ -29,7 +29,7 @@ services:
       - ./sample_companies.csv:/app/sample_companies.csv:ro
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8501/_stcore/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8000/health"]
       interval: 30s
       timeout: 10s
       retries: 3

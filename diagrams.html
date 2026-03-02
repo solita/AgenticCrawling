@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Web Crawler - Architecture Diagrams</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            background: #f5f5f5;
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 50px;
+        }
+        h2 {
+            color: #34495e;
+            margin-top: 60px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #3498db;
+        }
+        .diagram-container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 40px;
+        }
+        .mermaid {
+            display: flex;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        .note {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .export-btn {
+            background: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 10px 5px;
+            font-size: 14px;
+        }
+        .export-btn:hover {
+            background: #2980b9;
+        }
+    </style>
+</head>
+<body>
+    <h1>🤖 AI Web Crawler - Architecture Diagrams</h1>
+    
+    <div class="note">
+        <strong>💡 Tip:</strong> Right-click on any diagram and select "Save image as..." to export it for presentations.
+    </div>
+
+    <div class="diagram-container">
+        <h2>1. System Architecture</h2>
+        <p>Complete component overview showing all modules and their connections.</p>
+        <div class="mermaid">
+graph TB
+    subgraph "User Interface"
+        UI[Streamlit Web App<br/>app.py]
+    end
+    
+    subgraph "Input Layer"
+        Search[Search Handler<br/>DuckDuckGo API]
+        CSV[CSV Handler<br/>pandas]
+        IC[Input Coordinator<br/>input_handler.py]
+    end
+    
+    subgraph "Core Pipeline"
+        Orch[Orchestrator<br/>orchestrator.py]
+    end
+    
+    subgraph "Crawling Layer"
+        Crawler[AI Web Crawler<br/>crawler.py]
+        PW[Playwright<br/>Browser Automation]
+        BS[BeautifulSoup4<br/>HTML Parser]
+    end
+    
+    subgraph "AI Analysis Layer"
+        Analyzer[Values Analyzer<br/>analyzer.py]
+        LLM[LiteLLM<br/>GPT-4/Claude/etc]
+    end
+    
+    subgraph "Output Layer"
+        RG[Report Generator<br/>report_generator.py]
+        MD[Markdown Reports]
+        Excel[Excel/CSV Files]
+    end
+    
+    subgraph "Configuration"
+        Config[config.py<br/>Pydantic Settings]
+        Env[.env<br/>API Keys]
+    end
+    
+    UI --> IC
+    IC --> Search
+    IC --> CSV
+    IC --> Orch
+    Orch --> Crawler
+    Crawler --> PW
+    Crawler --> BS
+    Crawler --> Analyzer
+    Analyzer --> LLM
+    Analyzer --> RG
+    RG --> MD
+    RG --> Excel
+    Config --> Orch
+    Env --> Config
+    
+    style UI fill:#e1f5ff
+    style Orch fill:#fff4e1
+    style Crawler fill:#f0e1ff
+    style Analyzer fill:#e1ffe1
+    style RG fill:#ffe1e1
+        </div>
+    </div>
+
+    <div class="diagram-container">
+        <h2>2. Data Flow Pipeline</h2>
+        <p>Step-by-step process from user input to final reports.</p>
+        <div class="mermaid">
+flowchart LR
+    Start([User Input]) --> Choice{Input Type?}
+    
+    Choice -->|Search Term| Search[Google Search<br/>Get Top N URLs]
+    Choice -->|CSV File| CSV[Parse CSV<br/>Extract URLs]
+    
+    Search --> URLs[List of URLs]
+    CSV --> URLs
+    
+    URLs --> Loop{For Each URL}
+    
+    Loop --> Crawl[AI Web Crawler]
+    Crawl --> Navigate[1. Open Homepage]
+    Navigate --> Analyze1[2. AI Reads Content]
+    Analyze1 --> Select[3. AI Selects<br/>Relevant Links]
+    Select --> Visit[4. Visit 3-8 Pages]
+    Visit --> Extract[5. Extract All Text]
+    
+    Extract --> AIAnalysis[AI Values Analysis]
+    AIAnalysis --> Classify[Classify Values:<br/>Soft vs Hard]
+    Classify --> Summary[Generate Summary]
+    
+    Summary --> More{More URLs?}
+    More -->|Yes| Loop
+    More -->|No| Reports
+    
+    Reports[Generate Reports]
+    Reports --> Individual[Individual<br/>Company Reports]
+    Reports --> Aggregate[Aggregate<br/>Excel/CSV]
+    Reports --> Stats[Summary<br/>Statistics]
+    
+    Individual --> End([Finished])
+    Aggregate --> End
+    Stats --> End
+    
+    style Start fill:#90EE90
+    style End fill:#FFB6C1
+    style Crawl fill:#87CEEB
+    style AIAnalysis fill:#DDA0DD
+    style Reports fill:#F0E68C
+        </div>
+    </div>
+
+    <div class="diagram-container">
+        <h2>3. Tech Stack Layers</h2>
+        <p>All technologies organized by functional layer.</p>
+        <div class="mermaid">
+graph TB
+    subgraph "Frontend Layer"
+        ST[Streamlit 1.28+<br/>streamlit-aggrid 0.3.4+]
+    end
+    
+    subgraph "Orchestration Layer"
+        PY[Python 3.13<br/>asyncio]
+        LOG[Loguru 0.7+<br/>Logging]
+    end
+    
+    subgraph "AI/LLM Layer"
+        LITE[LiteLLM 1.25+<br/>Multi-Provider Support]
+        OAI[OpenAI 1.10+]
+        TIK[Tiktoken<br/>Token Management]
+    end
+    
+    subgraph "Web Scraping Layer"
+        PW[Playwright 1.40+<br/>Browser Automation]
+        BS[BeautifulSoup4 4.12+<br/>HTML Parsing]
+        LXML[lxml 5.0+<br/>XML Processing]
+        HTTP[httpx 0.25+<br/>HTTP Client]
+    end
+    
+    subgraph "Search Layer"
+        DDG[DuckDuckGo Search 9.0+<br/>Web Search API]
+    end
+    
+    subgraph "Data Processing Layer"
+        PD[Pandas 2.0+<br/>Data Analysis]
+        NP[NumPy 1.24+<br/>Numerical Computing]
+        XL[OpenPyXL 3.1+<br/>Excel Files]
+    end
+    
+    subgraph "Config & Validation Layer"
+        PYD[Pydantic 2.5+<br/>Data Validation]
+        ENV[python-dotenv 1.0+<br/>Environment Config]
+    end
+    
+    subgraph "Report Generation Layer"
+        J2[Jinja2 3.1+<br/>Templates]
+        MK[Markdown 3.5+<br/>Markdown Processing]
+        TAB[Tabulate 0.9+<br/>Table Formatting]
+    end
+    
+    subgraph "Container Layer"
+        DOC[Docker<br/>Containerization]
+        COMP[Docker Compose<br/>Orchestration]
+    end
+    
+    ST --> PY
+    PY --> LITE
+    PY --> PW
+    PY --> DDG
+    PY --> PD
+    LITE --> OAI
+    LITE --> TIK
+    PW --> BS
+    PW --> LXML
+    PW --> HTTP
+    PD --> NP
+    PD --> XL
+    PYD --> ENV
+    PY --> J2
+    J2 --> MK
+    J2 --> TAB
+    PY --> LOG
+    DOC --> COMP
+    
+    style ST fill:#FF6B6B
+    style LITE fill:#4ECDC4
+    style PW fill:#45B7D1
+    style PD fill:#96CEB4
+    style DOC fill:#DDA15E
+        </div>
+    </div>
+
+    <div class="diagram-container">
+        <h2>4. Component Interaction</h2>
+        <p>Sequence diagram showing how components communicate during execution.</p>
+        <div class="mermaid">
+sequenceDiagram
+    participant User
+    participant Streamlit
+    participant Orchestrator
+    participant InputHandler
+    participant Crawler
+    participant Analyzer
+    participant ReportGen
+    
+    User->>Streamlit: Enter Search/Upload CSV
+    Streamlit->>Orchestrator: Start Pipeline
+    Orchestrator->>InputHandler: Get URLs
+    InputHandler-->>Orchestrator: List of URLs
+    
+    loop For Each URL
+        Orchestrator->>Crawler: Crawl Website
+        Crawler->>Crawler: AI Navigation
+        Crawler-->>Orchestrator: Raw Content
+        
+        Orchestrator->>Analyzer: Analyze Values
+        Analyzer->>Analyzer: LLM Classification
+        Analyzer-->>Orchestrator: Structured Analysis
+    end
+    
+    Orchestrator->>ReportGen: Generate Reports
+    ReportGen-->>Orchestrator: Files Created
+    Orchestrator-->>Streamlit: Results Ready
+    Streamlit-->>User: Display & Download
+        </div>
+    </div>
+
+    <div class="diagram-container">
+        <h2>5. Deployment Architecture</h2>
+        <p>Docker containerization and runtime environment structure.</p>
+        <div class="mermaid">
+graph TB
+    subgraph "Development Environment"
+        Dev[Local Development<br/>Python venv]
+        Git[Git Repository]
+    end
+    
+    subgraph "Docker Container"
+        Base[Python 3.13-slim]
+        App[Application Code]
+        Deps[Dependencies]
+        Browser[Chromium Browser]
+    end
+    
+    subgraph "Runtime"
+        Stream[Streamlit Server<br/>Port 8501]
+        Files[Volume Mounts<br/>outputs/ reports/]
+    end
+    
+    subgraph "External Services"
+        LLM[LLM Provider APIs<br/>OpenAI/Azure/Anthropic]
+        Search[DuckDuckGo API]
+    end
+    
+    Dev --> Git
+    Git --> Base
+    Base --> App
+    Base --> Deps
+    Base --> Browser
+    App --> Stream
+    Stream --> Files
+    Stream --> LLM
+    Stream --> Search
+    
+    style Dev fill:#E8F8F5
+    style Base fill:#FEF9E7
+    style Stream fill:#FCF3CF
+    style LLM fill:#FADBD8
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ 
+            startOnLoad: true,
+            theme: 'default',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            }
+        });
+    </script>
+</body>
+</html>

@@ -44,20 +44,14 @@ RUN playwright install chromium && \
 COPY . .
 
 # Create necessary directories
-RUN mkdir -p outputs reports
+RUN mkdir -p outputs reports outputs/uploads
 
-# Expose Streamlit default port
-EXPOSE 8501
+# Expose FastAPI default port
+EXPOSE 8000
 
-# Set environment variables for Streamlit
-ENV STREAMLIT_SERVER_PORT=8501
-ENV STREAMLIT_SERVER_ADDRESS=0.0.0.0
-ENV STREAMLIT_SERVER_HEADLESS=true
-ENV STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+# Health check for FastAPI
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8000/health || exit 1
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8501/_stcore/health || exit 1
-
-# Run the application
-CMD ["streamlit", "run", "app.py"]
+# Run FastAPI with uvicorn
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
