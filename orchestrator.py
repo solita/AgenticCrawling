@@ -22,18 +22,19 @@ class CrawlOrchestrator:
         self.analyzer = ValuesAnalyzer()
         self.report_generator = ReportGenerator()
     
-    async def run_search_based_crawl(self, search_term: str, num_results: int = 5) -> Dict[str, Any]:
+    async def run_search_based_crawl(self, search_term: str, num_results: int = 5, goal: str = "Company values and culture") -> Dict[str, Any]:
         """
         Run complete pipeline with search-term based input
         
         Args:
             search_term: Search query
             num_results: Number of top search results to crawl
+            goal: What to look for (makes crawling faster and more focused)
             
         Returns:
             Dictionary with results and report paths
         """
-        logger.info(f"Starting search-based crawl: '{search_term}' ({num_results} results)")
+        logger.info(f"Starting search-based crawl: '{search_term}' ({num_results} results) - Goal: {goal}")
         
         # Step 1: Get URLs from search
         url_data = await self.input_coordinator.get_urls_from_search(search_term, num_results)
@@ -46,8 +47,8 @@ class CrawlOrchestrator:
                 "reports": {}
             }
         
-        # Step 2: Crawl and analyze all sites
-        analyses = await self._crawl_and_analyze_sites(url_data)
+        # Step 2: Crawl and analyze all sites with goal
+        analyses = await self._crawl_and_analyze_sites(url_data, goal)
         
         # Step 3: Generate reports
         reports = self._generate_all_reports(analyses, search_term)
@@ -97,45 +98,58 @@ class CrawlOrchestrator:
             "reports": reports
         }
     
-    async def _crawl_and_analyze_sites(self, url_data: List[Dict[str, str]]) -> List[CompanyAnalysis]:
+    async def _crawl_and_analyze_sites(self, url_data: List[Dict[str, str]], goal: str = "Company values and culture") -> List[CompanyAnalysis]:
         """
-        Crawl and analyze multiple sites
+        Crawl and analyze multiple sites (PARALLEL PROCESSING for speed)
         
         Args:
             url_data: List of dicts with 'url' and optional 'company' keys
+            goal: What to look for (passed to AI for focused crawling)
             
         Returns:
             List of CompanyAnalysis objects
         """
         analyses = []
         
-        for idx, item in enumerate(url_data, 1):
-            url = item['url']
-            logger.info(f"Processing {idx}/{len(url_data)}: {url}")
+        # Process sites in parallel batches of 3 for faster crawling
+        batch_size = 3
+        for batch_start in range(0, len(url_data), batch_size):
+            batch = url_data[batch_start:batch_start + batch_size]
+            logger.info(f"Processing batch {batch_start//batch_size + 1}/{(len(url_data)-1)//batch_size + 1}")
             
-            try:
-                # Crawl the website
-                crawl_data = await crawl_single_site(url)
+            # Crawl all sites in batch simultaneously with goal
+            crawl_tasks = [crawl_single_site(item['url'], goal=goal) for item in batch]
+            crawl_results = await asyncio.gather(*crawl_tasks, return_exceptions=True)
+            
+            # Analyze all crawled sites simultaneously
+            for idx, (item, crawl_data) in enumerate(zip(batch, crawl_results)):
+                url = item['url']
+                logger.info(f"Processing {batch_start + idx + 1}/{len(url_data)}: {url}")
                 
-                if "error" in crawl_data:
-                    logger.warning(f"Crawl error for {url}: {crawl_data['error']}")
+                try:
+                    if isinstance(crawl_data, Exception):
+                        logger.warning(f"Crawl error for {url}: {crawl_data}")
+                        continue
+                    
+                    if "error" in crawl_data:
+                        logger.warning(f"Crawl error for {url}: {crawl_data['error']}")
+                        continue
+                    
+                    # Analyze with AI
+                    analysis = await self.analyzer.analyze_company(crawl_data)
+                    
+                    # Override company name if provided in CSV
+                    if 'company' in item and item['company']:
+                        analysis.company_name = item['company']
+                    
+                    analyses.append(analysis)
+                    
+                    # Generate individual site report
+                    self.report_generator.generate_site_report(analysis, crawl_data)
+                    
+                except Exception as e:
+                    logger.error(f"Error processing {url}: {e}")
                     continue
-                
-                # Analyze with AI
-                analysis = await self.analyzer.analyze_company(crawl_data)
-                
-                # Override company name if provided in CSV
-                if 'company' in item and item['company']:
-                    analysis.company_name = item['company']
-                
-                analyses.append(analysis)
-                
-                # Generate individual site report
-                self.report_generator.generate_site_report(analysis, crawl_data)
-                
-            except Exception as e:
-                logger.error(f"Error processing {url}: {e}")
-                continue
         
         return analyses
     

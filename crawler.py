@@ -34,18 +34,19 @@ class AIWebCrawler:
         if self.browser:
             await self.browser.close()
     
-    async def crawl_website(self, url: str, max_pages: int = 10) -> Dict[str, Any]:
+    async def crawl_website(self, url: str, max_pages: int = 5, goal: str = "Company values and culture") -> Dict[str, Any]:
         """
-        Intelligently crawl a website using AI to navigate
+        Intelligently crawl a website using AI to navigate (OPTIMIZED for speed)
         
         Args:
             url: Starting URL to crawl
-            max_pages: Maximum number of pages to visit
+            max_pages: Maximum number of pages to visit (reduced to 5 for speed)
+            goal: What to look for (helps AI focus on relevant pages)
             
         Returns:
             Dictionary containing extracted information
         """
-        logger.info(f"Starting AI-powered crawl of {url}")
+        logger.info(f"Starting AI-powered crawl of {url} (Goal: {goal})")
         
         if not self.browser:
             raise RuntimeError("Browser not initialized. Use async context manager.")
@@ -63,8 +64,11 @@ class AIWebCrawler:
             page = await self.browser.new_page()
             await page.set_extra_http_headers({"User-Agent": settings.user_agent})
             
+            # Store goal for AI navigation
+            crawl_data["goal"] = goal
+            
             # Start with the homepage
-            await self._crawl_page(page, url, crawl_data, max_pages)
+            await self._crawl_page(page, url, crawl_data, max_pages, goal)
             
             await page.close()
             
@@ -74,8 +78,8 @@ class AIWebCrawler:
         
         return crawl_data
     
-    async def _crawl_page(self, page: Page, url: str, crawl_data: Dict, max_pages: int):
-        """Recursively crawl pages using AI navigation"""
+    async def _crawl_page(self, page: Page, url: str, crawl_data: Dict, max_pages: int, goal: str = "Company values and culture"):
+        """Recursively crawl pages using AI navigation with goal"""
         
         if len(self.visited_urls) >= max_pages or url in self.visited_urls:
             return
@@ -84,15 +88,15 @@ class AIWebCrawler:
         logger.info(f"Crawling page {len(self.visited_urls)}/{max_pages}: {url}")
         
         try:
-            # Navigate to the page
-            response = await page.goto(url, timeout=settings.crawl_timeout * 1000, wait_until="networkidle")
+            # Navigate to the page (FASTER: domcontentloaded instead of networkidle)
+            response = await page.goto(url, timeout=settings.crawl_timeout * 1000, wait_until="domcontentloaded")
             
             if not response or response.status != 200:
                 logger.warning(f"Failed to load {url}: Status {response.status if response else 'None'}")
                 return
             
-            # Wait for content to load
-            await page.wait_for_timeout(2000)
+            # Wait for content to load (REDUCED: 500ms instead of 2000ms)
+            await page.wait_for_timeout(500)
             
             # Extract page content
             content = await page.content()
@@ -118,21 +122,21 @@ class AIWebCrawler:
             # Accumulate main content
             crawl_data["main_content"] += "\n\n" + text_content
             
-            # Use AI to decide which links to follow
+            # Use AI to decide which links to follow (with goal)
             if len(self.visited_urls) < max_pages:
-                important_links = await self._ai_select_links(page, url, soup)
+                important_links = await self._ai_select_links(page, url, soup, goal)
                 
                 # Follow important links
                 for link in important_links[:min(3, max_pages - len(self.visited_urls))]:
                     if len(self.visited_urls) < max_pages:
-                        await self._crawl_page(page, link, crawl_data, max_pages)
+                        await self._crawl_page(page, link, crawl_data, max_pages, goal)
         
         except Exception as e:
             logger.error(f"Error crawling page {url}: {e}")
     
-    async def _ai_select_links(self, page: Page, current_url: str, soup: BeautifulSoup) -> List[str]:
+    async def _ai_select_links(self, page: Page, current_url: str, soup: BeautifulSoup, goal: str = "Company values and culture") -> List[str]:
         """
-        Use AI to intelligently select which links to follow
+        Use AI to intelligently select which links to follow based on goal
         This is what makes it "AI-powered navigation"
         """
         
@@ -157,32 +161,55 @@ class AIWebCrawler:
         if not links:
             return []
         
-        # Limit to most promising links
-        links = links[:20]
+        # FAST FILTER: Pre-filter with goal-specific keywords (saves API calls)
+        goal_keywords = {
+            "Company values and culture": ['about', 'values', 'mission', 'culture', 'team', 'who-we-are'],
+            "Pricing and plans": ['pricing', 'plans', 'cost', 'packages', 'subscription'],
+            "Products and services": ['products', 'services', 'solutions', 'offerings'],
+            "Company information": ['about', 'company', 'history', 'story', 'overview'],
+            "Team and leadership": ['team', 'leadership', 'founders', 'people', 'management']
+        }
         
-        # Use AI to rank links by importance
+        priority_keywords = goal_keywords.get(goal, ['about', 'values', 'mission'])
+        skip_keywords = ['privacy', 'terms', 'cookie', 'login', 'contact', 'blog', 'news', 'careers']
+        
+        priority_links = []
+        other_links = []
+        
+        for link in links:
+            link_lower = (link['url'] + link['text']).lower()
+            
+            # Skip obvious irrelevant pages
+            if any(skip in link_lower for skip in skip_keywords):
+                continue
+            
+            # Prioritize goal-related pages
+            if any(kw in link_lower for kw in priority_keywords):
+                priority_links.append(link)
+            else:
+                other_links.append(link)
+        
+        # If we have clear priority links, use them directly (skip AI call for speed!)
+        if len(priority_links) >= 3:
+            logger.info(f"Found {len(priority_links)} relevant links for goal '{goal}' - skipping AI call")
+            return [link['url'] for link in priority_links[:3]]
+        
+        # Otherwise, use AI on remaining links with goal
+        candidate_links = (priority_links + other_links)[:15]
+        
+        # Use AI to rank links by importance (FASTER: goal-focused prompt)
         try:
-            prompt = f"""You are helping to crawl a company website to understand their values and business.
-Current page: {current_url}
+            prompt = f"""Goal: Find pages about "{goal}"
+Current URL: {current_url}
+Available links: {json.dumps([l['url'] for l in candidate_links[:10]], indent=1)}
 
-Available links to follow:
-{json.dumps(links[:15], indent=2)}
-
-Select the 3 MOST IMPORTANT links to follow to learn about:
-- Company values, mission, vision
-- About us / Company information
-- Services or products
-- Team or culture pages
-
-Return ONLY a JSON array of the 3 most important URLs, like:
-["url1", "url2", "url3"]
-"""
+Pick TOP 3 most relevant to goal. Return JSON array: ["url1","url2","url3"]"""
             
             response = litellm.completion(
                 model=settings.llm_model,
                 messages=[{"role": "user", "content": prompt}],
-                temperature=0.3,
-                max_tokens=200
+                temperature=0.1,  # Lower for faster, more deterministic
+                max_tokens=100  # Reduced from 200
             )
             
             result = response.choices[0].message.content.strip()
@@ -207,7 +234,7 @@ Return ONLY a JSON array of the 3 most important URLs, like:
         return [url for _, url in scored_links[:3]]
 
 
-async def crawl_single_site(url: str) -> Dict[str, Any]:
-    """Helper function to crawl a single site"""
+async def crawl_single_site(url: str, goal: str = "Company values and culture") -> Dict[str, Any]:
+    """Helper function to crawl a single site with goal"""
     async with AIWebCrawler() as crawler:
-        return await crawler.crawl_website(url, max_pages=8)
+        return await crawler.crawl_website(url, max_pages=5, goal=goal)
